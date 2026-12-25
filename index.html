@@ -42,14 +42,14 @@ const rnd=(s)=>{let x=Math.sin(s*999.1)*43758.5;return x-Math.floor(x)};
 // game state
 let state='ready',y=0,vy=0,score=0,best=+(localStorageSafe('get')||0),speed,obs=[],spawn=0,t=0,squash=0,scroll=0,jumps=0;
 function localStorageSafe(m,v){try{return m==='get'?localStorage.getItem('chalkBest'):localStorage.setItem('chalkBest',v)}catch(e){return null}}
-function reset(){level=1;l2tears=[];splash=[];shield=0;invT=0;puffs=[];nextDentist=30;dentLevel=0;breakIdx=0;y=0;vy=0;score=0;obs=[];spawn=1.2;speed=1;t=0;jumps=0;if(startLevel===2)enterL2();if(startLevel===3)enterL3();if(startLevel===4)enterL4();if(startLevel===5)enterL5();}
+function reset(startAt){const sl=startAt??startLevel;level=1;l2tears=[];splash=[];shield=0;invT=0;puffs=[];nextDentist=30;dentLevel=0;breakIdx=0;y=0;vy=0;score=0;obs=[];spawn=1.2;speed=1;t=0;jumps=0;if(sl===2)enterL2();if(sl===3)enterL3();if(sl===4)enterL4();if(sl===5)enterL5();}
 function jump(){
  if(state==='dentist'){const d=teeth.find(q=>q.dirty);if(d&&cleanT<0)cleanTooth(d);return;}
  if(state==='shot'){shotTap();return;}
  if(state==='lego'){legoTap();return;}
  if(state==='toDentist'||state==='countdown'||state==='l2hurt'||state==='l2board'||state==='l2win'||state==='l3arrive'||state==='l3win'||paused)return;
  if(state==='l3tramp'){trampTap();return;}
- if(state==='ready'||state==='over'){if(state==='over'&&t<2.7)return;reset();if(level===4){startPark();return;}if(level===5){startSwing();return;}state='play';}
+ if(state==='ready'||state==='over'){if(state==='over'&&t<2.7)return;reset(state==='over'?1:undefined);if(level===4){startPark();return;}if(level===5){startSwing();return;}state='play';}
  if(state==='swing'){swingTap(null,null);return;}
  if(state==='l4park'){parkTap();return;}
  if(state==='xmas'){xmasTap(null,null);return;}
