@@ -42,22 +42,23 @@ const rnd=(s)=>{let x=Math.sin(s*999.1)*43758.5;return x-Math.floor(x)};
 // game state
 let state='ready',y=0,vy=0,score=0,best=+(localStorageSafe('get')||0),speed,obs=[],spawn=0,t=0,squash=0,scroll=0,jumps=0;
 function localStorageSafe(m,v){try{return m==='get'?localStorage.getItem('chalkBest'):localStorage.setItem('chalkBest',v)}catch(e){return null}}
-function reset(){level=1;l2tears=[];splash=[];shield=0;invT=0;puffs=[];nextDentist=30;dentLevel=0;breakIdx=0;y=0;vy=0;score=0;obs=[];spawn=1.2;speed=1;t=0;jumps=0;if(startLevel===2)enterL2();if(startLevel===3)enterL3();if(startLevel===4)enterL4();}
+function reset(){level=1;l2tears=[];splash=[];shield=0;invT=0;puffs=[];nextDentist=30;dentLevel=0;breakIdx=0;y=0;vy=0;score=0;obs=[];spawn=1.2;speed=1;t=0;jumps=0;if(startLevel===2)enterL2();if(startLevel===3)enterL3();if(startLevel===4)enterL4();if(startLevel===5)enterL5();}
 function jump(){
  if(state==='dentist'){const d=teeth.find(q=>q.dirty);if(d&&cleanT<0)cleanTooth(d);return;}
  if(state==='shot'){shotTap();return;}
  if(state==='lego'){legoTap();return;}
  if(state==='toDentist'||state==='countdown'||state==='l2hurt'||state==='l2board'||state==='l2win'||state==='l3arrive'||state==='l3win'||paused)return;
  if(state==='l3tramp'){trampTap();return;}
- if(state==='ready'||state==='over'){if(state==='over'&&t<2.7)return;reset();if(level===4){startPark();return;}state='play';}
+ if(state==='ready'||state==='over'){if(state==='over'&&t<2.7)return;reset();if(level===4){startPark();return;}if(level===5){startSwing();return;}state='play';}
+ if(state==='swing'){swingTap(null,null);return;}
  if(state==='l4park'){parkTap();return;}
  if(state==='xmas'){xmasTap(null,null);return;}
  if(state==='l4kart'||state==='l4hurt'||state==='l4win')return;
  if(y<=0.001){vy=-fh*3.4;squash=-.15;jumps=1;}
  else if(jumps<2){vy=-fh*2.6;jumps=2;}  // double jump
 }
-cv.addEventListener('pointerdown',e=>{e.preventDefault();if(state==='dentist')tapTooth(e.clientX,e.clientY);else if(state==='l4kart')kartTap(e.clientY);else if(state==='xmas')xmasTap(e.clientX,e.clientY);else jump();});
-addEventListener('keydown',e=>{if(state==='l4kart'&&(e.code==='ArrowUp'||e.code==='ArrowDown')){e.preventDefault();if(!kr.finished)kr.lane=Math.max(0,Math.min(2,kr.lane+(e.code==='ArrowUp'?-1:1)));return;}if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump();}});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();if(state==='dentist')tapTooth(e.clientX,e.clientY);else if(state==='l4kart')kartTap(e.clientY);else if(state==='xmas')xmasTap(e.clientX,e.clientY);else if(state==='swing')swingTap(e.clientX,e.clientY);else jump();});
+addEventListener('keydown',e=>{if(state==='swing'){e.preventDefault();swingKey(e.code);return;}if(state==='l4kart'&&(e.code==='ArrowUp'||e.code==='ArrowDown')){e.preventDefault();if(!kr.finished)kr.lane=Math.max(0,Math.min(2,kr.lane+(e.code==='ArrowUp'?-1:1)));return;}if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump();}});
 function addObs(){const kind=Math.random()<.65?'rock':'star';const s=fh*(kind==='rock'?(.22+Math.random()*.18):.2);
  obs.push({x:W+s,kind,s,seed:Math.random()*100,fly:kind==='star'&&Math.random()<.5?fh*(1.0+Math.random()*.15):0,spin:0});}
 let last=performance.now();
@@ -85,18 +86,19 @@ function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;if(paused)dt=0;
  if(level>=2)l2Update(dt);
  if(level===3)l3Update(dt);
  if(level===4)l4Update(dt);
+ if(level===5)l5Update(dt);
  squash*=Math.pow(.0005,dt);
  if(state==='toDentist'&&t>1.3)startBreak();
  if(state==='dentist')dentistUpdate(dt);
  if(state==='shot')shotUpdate(dt);
  if(state==='lego')legoUpdate(dt);
- if(state==='countdown'&&t>=3.6){if(level===4){if(l4AfterCd==='l4kart')startKart();else startPark();}else{state='play';t=0;}}
+ if(state==='countdown'&&t>=3.6){if(level===5){startSwing();}else if(level===4){if(l4AfterCd==='l4kart')startKart();else startPark();}else{state='play';t=0;}}
  if(state==='dentist')drawDentist(); else if(state==='shot')drawShot(); else if(state==='lego')drawLego(); else draw();
  if(state==='countdown')drawCountdown();
  if(state==='toDentist'){const fs=Math.max(18,Math.min(W,H)*.055);ctx.fillStyle=`rgba(30,30,32,${Math.min(1,t/1.3)*.85})`;ctx.fillRect(0,0,W,H);
   ctx.textAlign='center';ctx.fillStyle='rgba(245,245,240,.95)';ctx.font=`bold ${fs*1.1}px "Chalkboard SE","Comic Sans MS",cursive,sans-serif`;ctx.fillText(Math.floor(score)+'! '+BREAK_MSG[breakKind],W/2,H*.45);}
  requestAnimationFrame(loop);}
-function draw(){if(level===2)drawL2();else if(level===3)drawL3();else if(level===4)drawL4();else{ctx.drawImage(dust,0,0,W,H);
+function draw(){if(level===2)drawL2();else if(level===3)drawL3();else if(level===4)drawL4();else if(level===5)drawL5();else{ctx.drawImage(dust,0,0,W,H);
  // ground
  chalk(i=>{ctx.moveTo(-10,ground);for(let x=0;x<=W+20;x+=20){const k=Math.floor((x+scroll)/20);ctx.lineTo(x-((scroll)%20),ground+(rnd(k)-.5)*4+i*.5);}},3,.8);
  for(let k=Math.floor(scroll/90);k<(scroll+W)/90+1;k++){const x=k*90-scroll+rnd(k)*40;chalk(()=>{ctx.moveTo(x,ground+14+rnd(k+3)*20);ctx.lineTo(x+14+rnd(k+5)*12,ground+14+rnd(k+3)*20);},2,.35);}
@@ -354,7 +356,7 @@ function buildSettings(){
  const opts=panel.querySelector('.opts'), lv=panel.querySelector('.lv');
  function render(){opts.innerHTML='';for(const[name,v]of SPEEDS){const b=document.createElement('button');b.textContent=name;b.className=v===gameSpeed?'on':'';
   b.onclick=()=>{gameSpeed=v;try{localStorage.setItem('chalkSpeed',v)}catch(e){};render();};opts.appendChild(b);}
-  lv.innerHTML='';for(const[name,v]of[['Level 1',1],['Level 2: Victoria Bay',2],['Level 3: Home',3],['Level 4: Park + karts',4]]){const b=document.createElement('button');b.textContent=name;b.className=v===startLevel?'on':'';
+  lv.innerHTML='';for(const[name,v]of[['Level 1',1],['Level 2: Victoria Bay',2],['Level 3: Home',3],['Level 4: Park + karts',4],['Frog swing',5]]){const b=document.createElement('button');b.textContent=name;b.className=v===startLevel?'on':'';
    b.onclick=()=>{startLevel=v;try{localStorage.setItem('chalkStartLevel',v)}catch(e){};if(state==='ready'||state==='over'){reset();state='ready';}render();};lv.appendChild(b);}}
  render();
  gear.onclick=()=>{panel.hidden=false;paused=true;};
@@ -863,7 +865,7 @@ function xmasTap(px,py){if(state!=='xmas'||t<2.8||xm.partyT>=0)return;const g=xG
  if(best<0)return; if(px!=null&&bd>(g.gw*1.3)**2)best=xm.gifts.findIndex(gf=>gf.open<0);
  xm.gifts[best].open=t;xm.opened++;xm.joy=t;score+=3;
  if(xm.opened>=xm.gifts.length)xm.partyT=t+1.2;}
-function xmasUpdate(dt){if(xm.partyT>=0&&t-xm.partyT>4.2){enterL4();toCountdown(['Back to the trampoline park!','Level 4 again — can you win gold?'],false);}}
+function xmasUpdate(dt){if(xm.partyT>=0&&t-xm.partyT>4.2){enterL5();sw={};toCountdown(['Frog swing time!','Do the tricks he asks for'],false);}}
 function drawToy(kind,x,yy,s){ctx.save();ctx.translate(x,yy);
  if(kind==='ball'){ctx.fillStyle='#e84a4a';ctx.beginPath();ctx.arc(0,-s,s,0,7);ctx.fill();cline('rgba(250,250,245,.95)',2.5,()=>{ctx.arc(0,-s,s,0,7);ctx.moveTo(-s,-s);ctx.quadraticCurveTo(0,-s*1.6,s,-s);});}
  else if(kind==='teddy'){ctx.fillStyle='rgba(190,130,70,.95)';for(const[cx,cy,r]of[[0,-s*.7,s*.7],[0,-s*1.75,s*.5],[-s*.42,-s*2.15,s*.2],[s*.42,-s*2.15,s*.2]]){ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();}
@@ -931,6 +933,99 @@ function drawXmasRoom(){const g=xGeom();ctx.drawImage(dust,0,0,W,H);
  if(xm.partyT>=0)l4Title('Merry Christmas!',t>xm.partyT+1?'Your friends came to celebrate!':'All the presents are open!','rgba(255,220,120,.98)');
  else l4Title('Merry Christmas!',`Tap the presents to open them (${left} left)`);}
 function drawXmas(){if(t<2.8)drawXmasWalk();else drawXmasRoom();}
+
+// ================= FROG SWING (after Christmas) =================
+let sw={};
+const TRICKS=[{k:'bounce',name:'Big bounce',c:'110,190,255'},{k:'swing',name:'Swing high',c:'250,205,80'},{k:'spin',name:'Spin',c:'110,220,140'},{k:'flip',name:'Flip',c:'240,120,150'}];
+function enterL5(){level=5;}
+function swGeom(){const ax=W/2,ay=H*.22,L0=Math.min(H*.33,W*.6),bs=Math.min(W*.2,H*.095,74);return{ax,ay,L0,bs,by:H-bs*.75-12};}
+function startSwing(){const seq=[];let last='';for(let i=0;i<8;i++){let k;do{k=TRICKS[Math.floor(Math.random()*4)].k}while(k===last);seq.push(k);last=k;}
+ sw={th:.15,om:0,s:0,sv:0,twist:0,twv:0,flip:0,flv:0,busy:0,seq,idx:0,msg:'',msgT:-9,good:0,doneT:-1,sparks:[],press:-1,pressT:-9};state='swing';t=0;}
+function swButtons(){const g=swGeom(),n=4,gap=W/n;return TRICKS.map((tr,i)=>({...tr,x:gap*(i+.5),y:g.by,r:g.bs*.5}));}
+function doTrick(k){if(state!=='swing'||sw.busy>0||sw.doneT>=0)return;
+ if(k==='bounce'){sw.sv+=fh*5.5;}
+ if(k==='swing'){const dir=sw.om!==0?Math.sign(sw.om):(sw.th>=0?-1:1);sw.om+=dir*1.6;}
+ if(k==='spin'){sw.twv=Math.PI*2/.9;}
+ if(k==='flip'){sw.flv=Math.PI*2/.9;}
+ sw.busy=.95;sw.press=k;sw.pressT=t;
+ const want=sw.seq[sw.idx];
+ if(k===want){sw.idx++;sw.good++;score+=5;sw.msg=['Awesome!','Super!','Wow!','Brilliant!','Yes!'][sw.idx%5];sw.msgT=t;
+  for(let i=0;i<12;i++){const a=Math.random()*7;sw.sparks.push({a,r:0,life:.8,c:TRICKS.find(q=>q.k===k).c});}
+  if(sw.idx>=sw.seq.length)sw.doneT=t+1;}
+ else{sw.msg='Oops! Wrong trick';sw.msgT=t;}}
+function swingTap(px,py){if(state!=='swing')return;
+ for(const b of swButtons())if((px-b.x)**2+(py-b.y)**2<(b.r*1.35)**2)return doTrick(b.k);
+ doTrick('bounce');} // tapping anywhere else = a little bounce
+function swingKey(code){const m={Digit1:'bounce',Digit2:'swing',Digit3:'spin',Digit4:'flip',Space:sw.seq?sw.seq[sw.idx]:'bounce'};if(m[code])doTrick(m[code]);}
+function swingUpdate(dt){const g=swGeom(),L=g.L0+sw.s;
+ sw.om+=(-(fh*9/L)*Math.sin(sw.th)-.35*sw.om)*dt;sw.th+=sw.om*dt;if(Math.abs(sw.th)>.72){sw.th=Math.sign(sw.th)*.72;sw.om*=-.3;}
+ sw.sv+=(-60*sw.s-3*sw.sv)*dt;sw.s+=sw.sv*dt;
+ if(sw.twv){sw.twist+=sw.twv*dt;if(sw.twist>=Math.PI*2){sw.twist=0;sw.twv=0;}}
+ if(sw.flv){sw.flip+=sw.flv*dt;if(sw.flip>=Math.PI*2){sw.flip=0;sw.flv=0;}}
+ sw.busy=Math.max(0,sw.busy-dt);
+ for(const p of sw.sparks){p.r+=fh*1.5*dt;p.life-=dt;}sw.sparks=sw.sparks.filter(p=>p.life>0);
+ if(sw.doneT>=0&&t>sw.doneT&&t-sw.doneT>3.6){level=1;obs=[];breakIdx=0;nextDentist=Math.ceil((score+1)/30)*30;toCountdown(['Back to the run!','Frog swing complete'],false);}}
+function drawFrogSeat(s,front){ // s = seat width; drawn around (0,0) = seat centre
+ const g='rgba(90,190,100,.95)';
+ if(!front){ctx.fillStyle='rgba(60,150,75,.95)';ctx.beginPath();ctx.ellipse(0,-s*.05,s*.5,s*.22,0,0,7);ctx.fill();return;}
+ ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-s*.52,-s*.08);ctx.quadraticCurveTo(-s*.5,s*.32,0,s*.34);ctx.quadraticCurveTo(s*.5,s*.32,s*.52,-s*.08);ctx.quadraticCurveTo(0,s*.08,-s*.52,-s*.08);ctx.fill();
+ ctx.strokeStyle='rgba(245,245,240,.9)';ctx.lineWidth=2.5;ctx.stroke();
+ for(const ex of[-.3,.3]){ctx.fillStyle=g;ctx.beginPath();ctx.arc(s*ex,-s*.1,s*.13,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='rgba(250,250,245,.95)';ctx.beginPath();ctx.arc(s*ex,-s*.11,s*.075,0,7);ctx.fill();
+  ctx.fillStyle='#222';ctx.beginPath();ctx.arc(s*ex+s*.015,-s*.1,s*.04,0,7);ctx.fill();}
+ cline('rgba(245,245,240,.9)',2.5,()=>{ctx.arc(0,s*.1,s*.2,.3,Math.PI-.3);});
+ ctx.fillStyle='rgba(255,140,150,.5)';ctx.beginPath();ctx.arc(-s*.32,s*.12,s*.05,0,7);ctx.arc(s*.32,s*.12,s*.05,0,7);ctx.fill();
+ for(const sx of[-1,1])cline(g,s*.07,()=>{ctx.moveTo(sx*s*.4,s*.2);ctx.quadraticCurveTo(sx*s*.62,s*.38,sx*s*.5,s*.5);ctx.lineTo(sx*s*.62,s*.52);});}
+function drawBungee(x0,y0,x1,y1,stretch){const n=14,dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len,amp=Math.max(1.5,6-stretch*.02);
+ cline('rgba(250,140,60,.95)',3,()=>{ctx.moveTo(x0,y0);for(let i=1;i<=n*2;i++){const k=i/(n*2),w=i===n*2?0:(i%2?amp:-amp);ctx.lineTo(x0+dx*k+nx*w,y0+dy*k+ny*w);}});}
+function drawSwingRoom(){const g=swGeom();ctx.drawImage(dust,0,0,W,H);
+ const floor=g.by-g.bs*.9;
+ ctx.fillStyle='rgba(110,150,200,.12)';ctx.fillRect(0,0,W,floor);
+ ctx.fillStyle='rgba(120,90,60,.5)';ctx.fillRect(0,g.ay-14,W,14);chalk(()=>{ctx.moveTo(0,g.ay);ctx.lineTo(W,g.ay);},3,.8);
+ const ww=Math.min(W*.2,fh*.7),wx=W*.08,wy=H*.3;ctx.fillStyle='rgba(20,30,60,.55)';ctx.fillRect(wx,wy,ww,ww*1.1);
+ cline('rgba(245,245,240,.8)',3,()=>{ctx.rect(wx,wy,ww,ww*1.1);ctx.moveTo(wx+ww/2,wy);ctx.lineTo(wx+ww/2,wy+ww*1.1);ctx.moveTo(wx,wy+ww*.55);ctx.lineTo(wx+ww,wy+ww*.55);});
+ cline('rgba(255,230,150,.6)',2,()=>{ctx.arc(wx+ww*.72,wy+ww*.28,ww*.1,0,7);});
+ ctx.fillStyle='rgba(90,50,30,.45)';ctx.fillRect(0,floor,W,H-floor);chalk(()=>{ctx.moveTo(0,floor);ctx.lineTo(W,floor);},3,.8);
+ ctx.fillStyle='rgba(200,80,90,.35)';ctx.beginPath();ctx.ellipse(W/2,floor+g.bs*.35,W*.32,g.bs*.25,0,0,7);ctx.fill(); // rug
+ // hook
+ cline('rgba(245,245,240,.95)',3,()=>{ctx.moveTo(g.ax,g.ay);ctx.lineTo(g.ax,g.ay+10);ctx.arc(g.ax+6,g.ay+14,6,Math.PI,Math.PI*2.6);});}
+function drawSwingKid(){const g=swGeom(),L=g.L0+sw.s,sx=g.ax+Math.sin(sw.th)*L,sy=g.ay+16+Math.cos(sw.th)*L,seat=Math.min(fh*.9,W*.36);
+ const tw=Math.cos(sw.twist),cx=Math.sin(sw.th);
+ const ca=Math.cos(sw.th),sa=Math.sin(sw.th),off=seat*.42*Math.max(.15,Math.abs(tw));
+ const lx=sx-ca*off,ly=sy+sa*off,rx=sx+ca*off,ry=sy-sa*off;
+ drawBungee(g.ax,g.ay+16,lx,ly-seat*.05,sw.s);
+ ctx.save();ctx.translate(sx,sy);ctx.rotate(-sw.th);ctx.rotate(sw.flip);ctx.scale(tw>=0?Math.max(.15,tw):Math.min(-.15,tw),1);
+ drawFrogSeat(seat,false);
+ const ms=seat*1.05/fw;ctx.save();ctx.translate(0,seat*.22);ctx.scale(ms,ms);ctx.drawImage(SPR,-fw*.5,-fh,fw,fh);if(shield>0)drawShoesOnMan();ctx.restore();
+ drawFrogSeat(seat,true);ctx.restore();
+ drawBungee(g.ax,g.ay+16,rx,ry-seat*.05,sw.s);
+ for(const p of sw.sparks){ctx.fillStyle=`rgba(${p.c},${p.life/.8})`;ctx.beginPath();ctx.arc(sx+Math.cos(p.a)*p.r,sy-seat*.4+Math.sin(p.a)*p.r,4,0,7);ctx.fill();}}
+function drawTrickIcon(k,x,yy,r){const c='rgba(30,30,32,.95)',lw=Math.max(3,r*.12);
+ if(k==='bounce')cline(c,lw,()=>{ctx.moveTo(x,yy-r*.55);ctx.lineTo(x,yy+r*.55);ctx.moveTo(x-r*.25,yy-r*.3);ctx.lineTo(x,yy-r*.55);ctx.lineTo(x+r*.25,yy-r*.3);ctx.moveTo(x-r*.25,yy+r*.3);ctx.lineTo(x,yy+r*.55);ctx.lineTo(x+r*.25,yy+r*.3);});
+ if(k==='swing'){cline(c,lw,()=>{ctx.moveTo(x,yy-r*.6);ctx.lineTo(x-r*.12,yy+r*.3);ctx.moveTo(x,yy-r*.6);ctx.lineTo(x+r*.22,yy+r*.26);ctx.moveTo(x-r*.24,yy+r*.32);ctx.lineTo(x+r*.34,yy+r*.24);});
+  cline(c,lw*.8,()=>{ctx.arc(x,yy-r*.6,r*.95,Math.PI*.18,Math.PI*.36);ctx.moveTo(x-r*.6,yy+r*.17);ctx.arc(x,yy-r*.6,r*.95,Math.PI*.64,Math.PI*.82);});}
+ if(k==='spin'){cline(c,lw,()=>{ctx.ellipse(x,yy,r*.55,r*.22,0,Math.PI*.15,Math.PI*1.85);});cline(c,lw,()=>{ctx.moveTo(x+r*.4,yy-r*.32);ctx.lineTo(x+r*.55,yy-r*.08);ctx.lineTo(x+r*.28,yy-r*.02);});}
+ if(k==='flip'){cline(c,lw,()=>{ctx.arc(x,yy,r*.45,-Math.PI*.4,Math.PI*1.4);});cline(c,lw,()=>{ctx.moveTo(x+r*.08,yy-r*.62);ctx.lineTo(x+r*.18,yy-r*.42);ctx.lineTo(x-r*.05,yy-r*.33);});}}
+function drawSwingHud(){const fs=Math.max(18,Math.min(W,H)*.055);
+ const want=sw.seq[sw.idx], wt=TRICKS.find(q=>q.k===want);
+ // request bubble
+ if(sw.doneT<0&&wt){const bx=W*.84,byy=H*.33,br=Math.min(W*.1,fh*.24),pulse=1+.06*Math.sin(t*6);
+  ctx.fillStyle=`rgba(${wt.c},.95)`;ctx.beginPath();ctx.arc(bx,byy,br*pulse,0,7);ctx.fill();cline('rgba(250,250,245,.95)',3,()=>{ctx.arc(bx,byy,br*pulse,0,7);});drawTrickIcon(want,bx,byy,br);}
+ const title=sw.doneT>=0?'Trick master!':(t-sw.msgT<1?sw.msg:'Do a '+(wt?wt.name.toUpperCase():'')+'!');
+ l4Title(title,sw.doneT>=0?'Frog swing complete':`Tap the matching button  •  trick ${Math.min(sw.idx+1,sw.seq.length)} of ${sw.seq.length}`,sw.doneT>=0||sw.msg!=='Oops! Wrong trick'&&t-sw.msgT<1?'rgba(255,220,120,.98)':null);
+ // progress dots
+ for(let i=0;i<sw.seq.length;i++){ctx.fillStyle=i<sw.idx?'rgba(110,220,140,.95)':'rgba(245,245,240,.25)';ctx.beginPath();ctx.arc(W/2+(i-(sw.seq.length-1)/2)*16,H*.15+Math.max(18,Math.min(W,H)*.055)*1.75,5,0,7);ctx.fill();}
+ // buttons
+ for(const b of swButtons()){const on=b.k===want&&sw.doneT<0,pr=sw.press===b.k&&t-sw.pressT<.2?.9:1,r=b.r*pr*(on?1+.05*Math.sin(t*8):1);
+  ctx.save();if(on){ctx.shadowColor=`rgba(${b.c},.9)`;ctx.shadowBlur=18;}ctx.fillStyle=`rgba(${b.c},${on?1:.55})`;ctx.beginPath();ctx.arc(b.x,b.y,r,0,7);ctx.fill();ctx.restore();
+  cline('rgba(250,250,245,.9)',on?3.5:2,()=>{ctx.arc(b.x,b.y,r,0,7);});drawTrickIcon(b.k,b.x,b.y-r*.08,r*.8);
+  ctx.fillStyle='rgba(245,245,240,.9)';ctx.font=F4(Math.max(11,b.r*.28));ctx.textAlign='center';ctx.fillText(b.name,b.x,b.y+r+14);}
+ if(sw.doneT>=0){for(let i=0;i<14;i++){const kk=((t-sw.doneT+1)*.5+i/14)%1;ctx.fillStyle=XCOL[i%5];ctx.globalAlpha=1-kk;ctx.fillRect(W*.5+Math.sin(i*5.1)*W*.45,H*.12+kk*H*.6,8,8);}ctx.globalAlpha=1;}}
+function drawSwing(){drawSwingRoom();drawSwingKid();drawSwingHud();}
+function l5Update(dt){if(state==='swing')swingUpdate(dt);}
+function drawL5(){if(state==='swing')return drawSwing();
+ if(!sw.seq){const s0=state,t0=t;startSwing();state=s0;t=t0;}
+ drawSwingRoom();drawSwingKid();
+ if(state==='ready')l4Title('Frog swing!','Do the tricks he asks for. Tap to start');}
 
 buildSettings();resize();reset();requestAnimationFrame(loop);
 </script><script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
